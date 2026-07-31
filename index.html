@@ -1,0 +1,567 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#ede5d6" />
+    <title>行内视频播放</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --paper: #ede5d6;
+        --paper-deep: #d9cdb8;
+        --ink: #171714;
+        --ink-soft: #655f55;
+        --screen: #0d0e0c;
+        --accent: #d9472a;
+        --accent-dark: #a52d19;
+        --line: rgba(23, 23, 20, 0.18);
+        --shadow: 0 28px 70px rgba(54, 45, 29, 0.18);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html {
+        min-width: 320px;
+        background: var(--paper);
+      }
+
+      body {
+        min-width: 320px;
+        margin: 0;
+        color: var(--ink);
+        background:
+          linear-gradient(rgba(23, 23, 20, 0.035) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(23, 23, 20, 0.025) 1px, transparent 1px),
+          var(--paper);
+        background-size: 32px 32px;
+        font-family:
+          "Avenir Next Condensed", "DIN Condensed", "PingFang SC",
+          "Microsoft YaHei", sans-serif;
+      }
+
+      button,
+      video {
+        font: inherit;
+      }
+
+      button {
+        -webkit-tap-highlight-color: transparent;
+      }
+
+      .page-shell {
+        width: min(100% - 40px, 1080px);
+        margin: 0 auto;
+        padding: clamp(36px, 8vw, 92px) 0 56px;
+      }
+
+      .eyebrow {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin: 0 0 14px;
+        color: var(--accent-dark);
+        font-size: 0.76rem;
+        font-weight: 800;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+      }
+
+      .eyebrow::before {
+        width: 34px;
+        height: 2px;
+        background: currentColor;
+        content: "";
+      }
+
+      h1 {
+        max-width: 100%;
+        margin: 0 0 28px;
+        font-family:
+          "Bodoni 72", "Iowan Old Style", "Palatino Linotype", "Songti SC",
+          serif;
+        font-size: clamp(2.15rem, 6vw, 5rem);
+        font-weight: 500;
+        letter-spacing: -0.045em;
+        line-height: 0.98;
+      }
+
+      .player-card {
+        position: relative;
+        width: min(100%, 760px);
+        overflow: hidden;
+        border: 1px solid rgba(23, 23, 20, 0.26);
+        border-radius: 2px;
+        background: #f6f0e4;
+        box-shadow: var(--shadow);
+      }
+
+      .player-card::before,
+      .player-card::after {
+        position: absolute;
+        z-index: 3;
+        top: calc(56.25% - 8px);
+        width: 18px;
+        height: 18px;
+        border: 1px solid rgba(23, 23, 20, 0.22);
+        border-radius: 50%;
+        background: var(--paper);
+        content: "";
+        pointer-events: none;
+      }
+
+      .player-card::before {
+        left: -10px;
+      }
+
+      .player-card::after {
+        right: -10px;
+      }
+
+      .video-stage {
+        position: relative;
+        width: 100%;
+        aspect-ratio: 16 / 9;
+        overflow: hidden;
+        background:
+          radial-gradient(circle at 50% 45%, #282a25, transparent 62%),
+          var(--screen);
+      }
+
+      video {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        background: var(--screen);
+      }
+
+      .action-layer {
+        position: absolute;
+        z-index: 2;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        padding: 28px;
+        background: rgba(13, 14, 12, 0.42);
+        backdrop-filter: blur(2px);
+      }
+
+      .action-layer[hidden] {
+        display: none;
+      }
+
+      .primary-action,
+      .sound-action {
+        min-width: 44px;
+        min-height: 44px;
+        border: 0;
+        border-radius: 999px;
+        cursor: pointer;
+        font-weight: 800;
+        letter-spacing: 0.04em;
+        transition:
+          transform 160ms ease,
+          background-color 160ms ease,
+          color 160ms ease;
+      }
+
+      .primary-action {
+        padding: 13px 24px;
+        color: #fffaf1;
+        background: var(--accent);
+        box-shadow: 0 12px 28px rgba(217, 71, 42, 0.28);
+      }
+
+      .sound-action {
+        flex: 0 0 auto;
+        padding: 10px 18px;
+        color: var(--accent-dark);
+        border: 1px solid currentColor;
+        background: transparent;
+      }
+
+      .primary-action:hover,
+      .sound-action:hover {
+        transform: translateY(-1px);
+      }
+
+      .primary-action:hover {
+        background: var(--accent-dark);
+      }
+
+      .sound-action:hover {
+        color: #fffaf1;
+        background: var(--accent-dark);
+      }
+
+      .primary-action:focus-visible,
+      .sound-action:focus-visible {
+        outline: 3px solid #fffaf1;
+        outline-offset: 3px;
+      }
+
+      .sound-action:focus-visible {
+        outline-color: var(--accent);
+      }
+
+      .status-bar {
+        display: flex;
+        min-height: 74px;
+        align-items: center;
+        justify-content: space-between;
+        gap: 22px;
+        padding: 14px 22px 14px 26px;
+        border-top: 1px dashed var(--line);
+      }
+
+      .status-copy {
+        min-width: 0;
+      }
+
+      .status-label {
+        display: block;
+        margin-bottom: 3px;
+        color: var(--ink-soft);
+        font-size: 0.66rem;
+        font-weight: 800;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+      }
+
+      .status-text {
+        margin: 0;
+        font-size: 0.98rem;
+        font-weight: 650;
+        line-height: 1.35;
+      }
+
+      .player-card[data-playback-state="error"] .status-text,
+      .player-card[data-playback-state="blocked"] .status-text {
+        color: var(--accent-dark);
+      }
+
+      .notes {
+        display: flex;
+        width: min(100%, 760px);
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 24px;
+        margin-top: 18px;
+        color: var(--ink-soft);
+        font-size: 0.76rem;
+        letter-spacing: 0.04em;
+        line-height: 1.55;
+      }
+
+      .notes p {
+        max-width: 48ch;
+        margin: 0;
+      }
+
+      .timecode {
+        flex: 0 0 auto;
+        color: var(--ink);
+        font-variant-numeric: tabular-nums;
+        font-weight: 800;
+        letter-spacing: 0.12em;
+      }
+
+      [hidden] {
+        display: none !important;
+      }
+
+      @media (max-width: 520px) {
+        .page-shell {
+          width: min(100% - 24px, 1080px);
+          padding-top: 28px;
+        }
+
+        h1 {
+          margin-bottom: 20px;
+        }
+
+        .status-bar {
+          min-height: 68px;
+          gap: 12px;
+          padding: 12px 14px 12px 18px;
+        }
+
+        .status-text {
+          font-size: 0.9rem;
+        }
+
+        .sound-action {
+          padding-inline: 14px;
+        }
+
+        .notes {
+          gap: 14px;
+          font-size: 0.7rem;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          scroll-behavior: auto !important;
+          transition-duration: 0.01ms !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="page-shell">
+      <p class="eyebrow">Inline playback / 001</p>
+      <h1>视频留在它该在的位置。</h1>
+
+      <article
+        class="player-card"
+        data-playback-state="loading"
+        aria-label="视频播放器"
+      >
+        <div class="video-stage">
+          <video
+            id="video"
+            autoplay
+            muted
+            playsinline
+            webkit-playsinline
+            x5-playsinline
+            x5-video-player-type="h5-page"
+            x5-video-player-fullscreen="false"
+            preload="auto"
+            controls
+            controlslist="nofullscreen nodownload noremoteplayback"
+            disablepictureinpicture
+            src="./big_buck_bunny.mp4"
+          >
+            当前浏览器不支持 HTML5 视频播放。
+          </video>
+
+          <div id="actionLayer" class="action-layer" hidden>
+            <button id="primaryAction" class="primary-action" type="button">
+              点击播放
+            </button>
+          </div>
+        </div>
+
+        <div class="status-bar">
+          <div class="status-copy">
+            <span class="status-label">Playback status</span>
+            <p id="statusText" class="status-text" aria-live="polite">
+              正在准备视频…
+            </p>
+          </div>
+          <button
+            id="soundAction"
+            class="sound-action"
+            type="button"
+            hidden
+          >
+            开启声音
+          </button>
+        </div>
+      </article>
+
+      <div class="notes" aria-hidden="true">
+        <p>默认静音播放。声音需要一次明确点击，这是浏览器的媒体安全策略。</p>
+        <span class="timecode">00:00:60</span>
+      </div>
+    </main>
+
+    <script>
+      (() => {
+        "use strict";
+
+        const video = document.querySelector("#video");
+        const playerCard = document.querySelector(".player-card");
+        const actionLayer = document.querySelector("#actionLayer");
+        const primaryAction = document.querySelector("#primaryAction");
+        const soundAction = document.querySelector("#soundAction");
+        const statusText = document.querySelector("#statusText");
+
+        const MAX_AUTO_ATTEMPTS = 3;
+        let state = "loading";
+        let autoAttempts = 0;
+        let playPending = false;
+        let desiredPlaying = true;
+        let userPaused = false;
+
+        const copy = {
+          loading: "正在准备视频…",
+          "playing-muted": "正在静音播放",
+          blocked: "浏览器正在等待你的播放操作",
+          "playing-audible": "正在播放，声音已开启",
+          paused: "视频已暂停",
+          ended: "播放结束",
+          error: "视频无法加载，请确认视频文件与页面位于同一目录。",
+        };
+
+        function renderState(nextState, message = "") {
+          state = nextState;
+          playerCard.dataset.playbackState = nextState;
+          statusText.textContent = message || copy[nextState] || copy.loading;
+          actionLayer.hidden = true;
+          soundAction.hidden = true;
+
+          if (nextState === "playing-muted") {
+            soundAction.hidden = false;
+          } else if (nextState === "blocked") {
+            primaryAction.textContent = "点击播放";
+            actionLayer.hidden = false;
+          } else if (nextState === "paused") {
+            primaryAction.textContent = "继续播放";
+            actionLayer.hidden = false;
+          } else if (nextState === "ended") {
+            primaryAction.textContent = "重新播放";
+            actionLayer.hidden = false;
+          } else if (nextState === "error") {
+            primaryAction.textContent = "重新加载";
+            actionLayer.hidden = false;
+          }
+        }
+
+        async function attemptPlayback({
+          userInitiated = false,
+          unmute = false,
+          restart = false,
+        } = {}) {
+          if (playPending) return;
+          if (!userInitiated && (state === "error" || video.ended)) return;
+
+          if (userInitiated) {
+            desiredPlaying = true;
+            userPaused = false;
+            if (restart) video.currentTime = 0;
+            video.muted = !unmute;
+          }
+
+          playPending = true;
+
+          try {
+            const playResult = video.play();
+            if (playResult && typeof playResult.then === "function") {
+              await playResult;
+            }
+            renderState(
+              video.muted ? "playing-muted" : "playing-audible",
+            );
+          } catch (error) {
+            if (unmute) video.muted = true;
+
+            if (error && error.name === "NotAllowedError") {
+              renderState("blocked");
+            } else if (error && error.name === "AbortError") {
+              if (video.paused) renderState("blocked");
+            } else {
+              renderState("error");
+            }
+          } finally {
+            playPending = false;
+          }
+        }
+
+        function maybeAutoPlay() {
+          if (
+            autoAttempts >= MAX_AUTO_ATTEMPTS ||
+            !desiredPlaying ||
+            userPaused ||
+            !video.paused ||
+            video.ended ||
+            state === "error"
+          ) {
+            return;
+          }
+
+          autoAttempts += 1;
+          attemptPlayback();
+        }
+
+        function handlePrimaryAction() {
+          if (state === "error") {
+            autoAttempts = 0;
+            desiredPlaying = true;
+            userPaused = false;
+            video.muted = true;
+            renderState("loading");
+            video.load();
+            maybeAutoPlay();
+            return;
+          }
+
+          attemptPlayback({
+            userInitiated: true,
+            restart: state === "ended" || video.ended,
+          });
+        }
+
+        video.defaultMuted = true;
+        video.muted = true;
+
+        video.addEventListener("loadeddata", maybeAutoPlay);
+        video.addEventListener("canplay", maybeAutoPlay);
+        video.addEventListener("playing", () => {
+          autoAttempts = 0;
+          desiredPlaying = true;
+          renderState(video.muted ? "playing-muted" : "playing-audible");
+        });
+        video.addEventListener("pause", () => {
+          if (
+            video.ended ||
+            state === "ended" ||
+            state === "loading" ||
+            state === "error"
+          ) {
+            return;
+          }
+
+          if (document.visibilityState === "hidden") {
+            renderState("paused", "页面离开前台，播放已暂时停止");
+            return;
+          }
+
+          userPaused = true;
+          desiredPlaying = false;
+          renderState("paused");
+        });
+        video.addEventListener("ended", () => {
+          desiredPlaying = false;
+          userPaused = false;
+          renderState("ended");
+        });
+        video.addEventListener("error", () => {
+          desiredPlaying = false;
+          renderState("error");
+        });
+
+        primaryAction.addEventListener("click", handlePrimaryAction);
+        soundAction.addEventListener("click", () => {
+          attemptPlayback({ userInitiated: true, unmute: true });
+        });
+
+        window.addEventListener("pageshow", () => {
+          if (desiredPlaying && !userPaused) maybeAutoPlay();
+        });
+        document.addEventListener("visibilitychange", () => {
+          if (
+            document.visibilityState === "visible" &&
+            desiredPlaying &&
+            !userPaused
+          ) {
+            maybeAutoPlay();
+          }
+        });
+
+        renderState("loading");
+        maybeAutoPlay();
+      })();
+    </script>
+  </body>
+</html>
